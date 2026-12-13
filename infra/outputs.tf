@@ -19,8 +19,8 @@ output "s3_website_url" {
 }
 
 output "ec2_public_ip" {
-  description = "EC2 instance public IP"
-  value       = aws_instance.backend.public_ip
+  description = "Static Elastic IP attached to EC2 instance"
+  value       = aws_eip.backend_eip.public_ip
 }
 
 output "ec2_ssh_key_path" {
@@ -30,5 +30,5 @@ output "ec2_ssh_key_path" {
 
 output "jenkins_url" {
   description = "Jenkins UI and GitHub Webhook base URL on EC2"
-  value       = "http://${aws_instance.backend.public_ip}:8080"
+  value       = "http://${aws_eip.backend_eip.public_ip}:8080"
 }

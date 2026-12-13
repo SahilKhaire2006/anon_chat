@@ -164,6 +164,15 @@ resource "aws_instance" "backend" {
   }
 }
 
+resource "aws_eip" "backend_eip" {
+  instance = aws_instance.backend.id
+  domain   = "vpc"
+
+  tags = {
+    Name = "${var.project_name}-eip"
+  }
+}
+
 # -----------------------------------------------------------------------------
 # CloudFront CDN (Optional — enable when IAM user has CloudFront permissions)
 # -----------------------------------------------------------------------------

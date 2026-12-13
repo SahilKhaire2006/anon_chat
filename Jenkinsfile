@@ -10,7 +10,7 @@ pipeline {
         APP_NAME      = 'anon-group-chat'
         AWS_REGION    = "${env.AWS_REGION ?: 'ap-south-1'}"
         S3_BUCKET     = "${env.S3_BUCKET ?: 'anon-group-chat-web-50ff8a8e'}"
-        WS_PUBLIC_URL = "${env.WS_PUBLIC_URL ?: 'ws://43.205.229.169:8000/ws'}"
+        WS_PUBLIC_URL = "${env.WS_PUBLIC_URL ?: 'ws://13.203.131.65:8000/ws'}"
     }
 
     stages {
