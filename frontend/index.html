@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Anonymous Group Chat</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="page-wrapper">
+    <header class="chat-header">
+      <div class="header-left">
+        <h1>Anonymous Group Chat</h1>
+        <p class="subtitle">Public room &middot; Ephemeral session IDs &middot; No registration</p>
+      </div>
+      <div class="header-right">
+        <span id="connection-status" class="status-badge status-connecting">Connecting...</span>
+        <span id="online-count" class="meta-badge">Online: 0</span>
+        <span id="user-handle" class="meta-badge">ID: —</span>
+      </div>
+    </header>
+
+    <main id="chat-log" class="chat-log" aria-live="polite" aria-label="Group chat messages"></main>
+
+    <footer class="chat-footer">
+      <form id="chat-form" class="chat-form" autocomplete="off">
+        <input
+          id="message-input"
+          type="text"
+          maxlength="1000"
+          placeholder="Write a message to the group..."
+          aria-label="Message input"
+          disabled
+          required
+        />
+        <button id="send-button" type="submit" disabled>Send</button>
+      </form>
+      <div class="footer-note">
+        <span>Messages are broadcast to all connected participants.</span>
+        <span id="char-count">0 / 1000</span>
+      </div>
+    </footer>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
