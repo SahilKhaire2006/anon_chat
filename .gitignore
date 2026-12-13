@@ -18,6 +18,13 @@ env/
 dist/
 build/
 
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+.terraform.lock.hcl
+terraform.tfvars
+
 # OS / Editor
 .DS_Store
 Thumbs.db
