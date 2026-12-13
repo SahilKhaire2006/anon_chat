@@ -2,20 +2,15 @@ pipeline {
     agent any
 
     triggers {
-        // Jenkins SCM Polling: checks Git repository every 5 minutes
-        pollSCM('H/5 * * * *')
+        // Triggered immediately by GitHub Webhook (http://<EC2_IP>:8080/github-webhook/)
+        githubPush()
     }
 
     environment {
-        APP_NAME       = 'anon-group-chat'
-        IMAGE_TAG      = "${env.BUILD_NUMBER}"
-        DOCKER_IMAGE   = "${env.DOCKER_REPO ?: 'anon-group-chat'}:${env.BUILD_NUMBER}"
-        // Set these in Jenkins Credentials / Global Environment Variables:
-        // AWS_REGION, S3_BUCKET, CLOUDFRONT_DISTRIBUTION_ID, EC2_HOST, EC2_USER, WS_PUBLIC_URL
-        AWS_REGION     = "${env.AWS_REGION ?: 'ap-south-1'}"
-        S3_BUCKET      = "${env.S3_BUCKET ?: 'your-s3-frontend-bucket'}"
-        CF_DIST_ID     = "${env.CLOUDFRONT_DISTRIBUTION_ID ?: ''}"
-        WS_PUBLIC_URL  = "${env.WS_PUBLIC_URL ?: ''}"
+        APP_NAME      = 'anon-group-chat'
+        AWS_REGION    = "${env.AWS_REGION ?: 'ap-south-1'}"
+        S3_BUCKET     = "${env.S3_BUCKET ?: 'anon-group-chat-web-50ff8a8e'}"
+        WS_PUBLIC_URL = "${env.WS_PUBLIC_URL ?: 'ws://43.205.229.169:8000/ws'}"
     }
 
     stages {
@@ -26,6 +21,13 @@ pipeline {
         }
 
         stage('Test Backend') {
+            when {
+                anyOf {
+                    changeset "backend/**"
+                    changeset "Jenkinsfile"
+                    expression { return currentBuild.number == 1 }
+                }
+            }
             steps {
                 dir('backend') {
                     sh '''
@@ -38,17 +40,37 @@ pipeline {
             }
         }
 
-        stage('Build Docker Image') {
+        stage('Deploy Backend on EC2') {
+            when {
+                anyOf {
+                    changeset "backend/**"
+                    changeset "Jenkinsfile"
+                    expression { return currentBuild.number == 1 }
+                }
+            }
             steps {
                 dir('backend') {
-                    sh "docker build -t ${DOCKER_IMAGE} -t ${APP_NAME}:latest ."
+                    sh '''
+                        docker build -t ${APP_NAME}:${BUILD_NUMBER} -t ${APP_NAME}:latest .
+                        docker rm -f ${APP_NAME} || true
+                        docker run -d \
+                          --name ${APP_NAME} \
+                          --restart unless-stopped \
+                          -p 8000:8000 \
+                          -e CORS_ORIGINS="*" \
+                          ${APP_NAME}:latest
+                    '''
                 }
             }
         }
 
-        stage('Deploy Frontend to S3 & CDN') {
+        stage('Deploy Frontend to S3') {
             when {
-                expression { return env.S3_BUCKET != 'your-s3-frontend-bucket' }
+                anyOf {
+                    changeset "frontend/**"
+                    changeset "Jenkinsfile"
+                    expression { return currentBuild.number == 1 }
+                }
             }
             steps {
                 script {
@@ -56,33 +78,12 @@ pipeline {
                         writeFile file: 'frontend/config.js', text: """window.CHAT_CONFIG = {\n  wsUrl: "${env.WS_PUBLIC_URL}"\n};\n"""
                     }
                 }
-                sh '''
-                    aws s3 sync frontend/ s3://${S3_BUCKET}/ --delete --region ${AWS_REGION}
-                '''
-                script {
-                    if (env.CF_DIST_ID?.trim()) {
-                        sh "aws cloudfront create-invalidation --distribution-id ${CF_DIST_ID} --paths '/*'"
-                    }
-                }
-            }
-        }
-
-        stage('Deploy Backend to EC2') {
-            when {
-                expression { return env.EC2_HOST?.trim() }
-            }
-            steps {
-                withCredentials([sshUserPrivateKey(credentialsId: 'ec2-ssh-key', keyFileVariable: 'SSH_KEY')]) {
+                withCredentials([
+                    string(credentialsId: 'aws-access-key-id', variable: 'AWS_ACCESS_KEY_ID'),
+                    string(credentialsId: 'aws-secret-access-key', variable: 'AWS_SECRET_ACCESS_KEY')
+                ]) {
                     sh '''
-                        docker save ${APP_NAME}:latest | gzip > ${APP_NAME}.tar.gz
-                        scp -i "${SSH_KEY}" -o StrictHostKeyChecking=no ${APP_NAME}.tar.gz ${EC2_USER:-ubuntu}@${EC2_HOST}:/tmp/${APP_NAME}.tar.gz
-                        ssh -i "${SSH_KEY}" -o StrictHostKeyChecking=no ${EC2_USER:-ubuntu}@${EC2_HOST} "
-                            docker load < /tmp/${APP_NAME}.tar.gz &&
-                            rm -f /tmp/${APP_NAME}.tar.gz &&
-                            docker rm -f ${APP_NAME} || true &&
-                            docker run -d --name ${APP_NAME} --restart unless-stopped -p 8000:8000 -e CORS_ORIGINS='*' ${APP_NAME}:latest
-                        "
-                        rm -f ${APP_NAME}.tar.gz
+                        aws s3 sync frontend/ s3://${S3_BUCKET}/ --delete --region ${AWS_REGION}
                     '''
                 }
             }

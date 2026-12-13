@@ -27,3 +27,8 @@ output "ec2_ssh_key_path" {
   description = "Path to generated SSH private key (.pem)"
   value       = local_file.private_key_pem.filename
 }
+
+output "jenkins_url" {
+  description = "Jenkins UI and GitHub Webhook base URL on EC2"
+  value       = "http://${aws_instance.backend.public_ip}:8080"
+}
